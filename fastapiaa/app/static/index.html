@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 / 注册</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .card {
+            width: 360px;
+            background: #fff;
+            border-radius: 12px;
+            padding: 32px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+        }
+
+        h1 {
+            font-size: 20px;
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 24px;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f0f2f5;
+        }
+
+        .tabs button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            background: transparent;
+            font-size: 15px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .tabs button.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field label {
+            display: block;
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 6px;
+        }
+
+        .field input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .field input:focus {
+            border-color: #667eea;
+        }
+
+        .submit {
+            width: 100%;
+            padding: 11px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+
+        .submit:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        .msg {
+            margin-top: 14px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+            word-break: break-all;
+        }
+
+        .msg.ok {
+            display: block;
+            background: #e6f7e9;
+            color: #1a7f37;
+        }
+
+        .msg.err {
+            display: block;
+            background: #fde8e8;
+            color: #c62828;
+        }
+
+        .user-panel {
+            display: none;
+            text-align: center;
+        }
+
+        .user-panel p {
+            color: #333;
+            margin-bottom: 16px;
+            font-size: 15px;
+        }
+
+        .token {
+            font-size: 11px;
+            color: #999;
+            background: #f5f5f5;
+            padding: 8px;
+            border-radius: 6px;
+            word-break: break-all;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="card">
+        <h1>FastAPI 用户系统</h1>
+
+        <div id="auth-view">
+            <div class="tabs">
+                <button id="tab-login" class="active" onclick="switchTab('login')">登录</button>
+                <button id="tab-register" onclick="switchTab('register')">注册</button>
+            </div>
+
+            <form id="form-login" onsubmit="return doLogin(event)">
+                <div class="field">
+                    <label>用户名</label>
+                    <input id="login-username" required autocomplete="username">
+                </div>
+                <div class="field">
+                    <label>密码</label>
+                    <input id="login-password" type="password" required autocomplete="current-password">
+                </div>
+                <button class="submit" type="submit">登 录</button>
+            </form>
+
+            <form id="form-register" onsubmit="return doRegister(event)" style="display:none">
+                <div class="field">
+                    <label>用户名（3-20 位）</label>
+                    <input id="reg-username" required minlength="3" maxlength="20" autocomplete="username">
+                </div>
+                <div class="field">
+                    <label>密码（至少 6 位）</label>
+                    <input id="reg-password" type="password" required minlength="6" maxlength="30"
+                        autocomplete="new-password">
+                </div>
+                <button class="submit" type="submit">注 册</button>
+            </form>
+
+            <div id="msg" class="msg"></div>
+        </div>
+
+        <div id="user-panel" class="user-panel">
+            <p>👋 你好，<b id="who"></b>！登录成功</p>
+            <div class="token" id="token-box"></div>
+            <button class="submit" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <script>
+        const API = '';
+
+        function switchTab(tab) {
+            document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+            document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+            document.getElementById('form-login').style.display = tab === 'login' ? '' : 'none';
+            document.getElementById('form-register').style.display = tab === 'register' ? '' : 'none';
+            hideMsg();
+        }
+
+        function showMsg(text, ok) {
+            const el = document.getElementById('msg');
+            el.textContent = text;
+            el.className = 'msg ' + (ok ? 'ok' : 'err');
+        }
+        function hideMsg() {
+            document.getElementById('msg').className = 'msg';
+        }
+
+        async function handleResponse(resp) {
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                throw new Error(data.detail || ('请求失败 ' + resp.status));
+            }
+            return data;
+        }
+
+        async function doRegister(e) {
+            e.preventDefault();
+            try {
+                const user = await handleResponse(await fetch(API + '/api/v1/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: document.getElementById('reg-username').value,
+                        password: document.getElementById('reg-password').value
+                    })
+                }));
+                showMsg('注册成功！请切换到登录页登录', true);
+                document.getElementById('reg-password').value = '';
+            } catch (err) {
+                showMsg(err.message, false);
+            }
+            return false;
+        }
+
+        async function doLogin(e) {
+            e.preventDefault();
+            try {
+                const token = await handleResponse(await fetch(API + '/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: document.getElementById('login-username').value,
+                        password: document.getElementById('login-password').value
+                    })
+                }));
+                const username = document.getElementById('login-username').value;
+                // 登录成功，跳转到拍照识题前端
+                showMsg('登录成功，正在跳转到拍照识题前端…', true);
+                setTimeout(() => { window.location.href = 'http://localhost:5173'; }, 800);
+            } catch (err) {
+                showMsg(err.message, false);
+            }
+            return false;
+        }
+
+        function showUser(token, username) {
+            document.getElementById('auth-view').style.display = 'none';
+            document.getElementById('user-panel').style.display = 'block';
+            document.getElementById('who').textContent = username;
+            document.getElementById('token-box').textContent = 'token: ' + token;
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            document.getElementById('auth-view').style.display = '';
+            document.getElementById('user-panel').style.display = 'none';
+            document.getElementById('login-password').value = '';
+        }
+
+        // 页面加载时若已有 token，直接展示登录态
+        const savedToken = localStorage.getItem('token');
+        if (savedToken) showUser(savedToken, localStorage.getItem('username') || '用户');
+    </script>
+</body>
+
+</html>
