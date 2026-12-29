@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   // 后端地址：默认 http://localhost:8001，可在 .env 中通过 VITE_API_TARGET 覆盖
-  const apiTarget = env.VITE_API_TARGET || 'http://localhost:8001'
+  const apiTarget = env.VITE_API_TARGET || 'http://localhost:8002'
 
   return {
     plugins: [vue()],
